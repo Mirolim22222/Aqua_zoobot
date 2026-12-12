@@ -42,8 +42,8 @@
         .card-info .owner-name { font-size: 15px; font-weight: 600; margin-top: 2px; }
         .card-info .points { font-size: 28px; font-weight: 800; margin: 6px 0; }
         .card-info .status { font-size: 11px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; display: inline-block; }
-        .qr-box { background: white; padding: 8px; border-radius: 12px; text-align: center; }
-        #qrcode { width: 72px; height: 72px; margin: 0 auto; }
+        .qr-box { background: white; padding: 8px; border-radius: 12px; text-align: center; min-width: 88px; }
+        #qrcode { width: 72px; height: 72px; margin: 0 auto; display: flex; align-items: center; justify-content: center; color: #0077b6; font-weight: bold; font-size: 11px; }
         .qr-box span { color: #333; font-size: 10px; font-weight: bold; display: block; margin-top: 4px; }
 
         /* Фильтры категорий */
@@ -105,7 +105,7 @@
                 <input type="date" id="inp-bday">
             </div>
 
-            <button class="reg-btn" onclick="completeRegistration()">Получить карту и 15 000 сум</button>
+            <button type="button" class="reg-btn" id="submit-reg-btn">Получить карту и 15 000 сум</button>
         </div>
     </div>
 
@@ -125,9 +125,9 @@
         </div>
 
         <div class="tabs">
-            <button class="tab active" onclick="filterItems('all', this)">Все товары</button>
-            <button class="tab" onclick="filterItems('food', this)">Корма</button>
-            <button class="tab" onclick="filterItems('fish', this)">Рыбки</button>
+            <button type="button" class="tab active" onclick="filterItems('all', this)">Все товары</button>
+            <button type="button" class="tab" onclick="filterItems('food', this)">Корма</button>
+            <button type="button" class="tab" onclick="filterItems('fish', this)">Рыбки</button>
         </div>
 
         <div class="catalog" id="catalog-grid"></div>
@@ -137,32 +137,42 @@
                 <div id="total-sum">0 сум</div>
                 <span id="cashback-info">+0 сум бонусами</span>
             </div>
-            <button class="order-btn" onclick="sendOrder()">Оформить заказ</button>
+            <button type="button" class="order-btn" onclick="sendOrder()">Оформить заказ</button>
         </div>
     </div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.expand();
+        }
 
-        const tgUser = tg.initDataUnsafe?.user;
+        const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
         if (tgUser && tgUser.first_name) {
             document.getElementById('inp-name').value = tgUser.first_name;
         }
 
-        const savedUser = JSON.parse(localStorage.getItem('zoo_user_data'));
-        if (savedUser) {
-            openMainApp(savedUser);
-        }
+        // Проверяем сохранённую регистрацию
+        try {
+            const savedUser = JSON.parse(localStorage.getItem('zoo_user_data'));
+            if (savedUser && savedUser.name) {
+                openMainApp(savedUser);
+            }
+        } catch (e) {}
 
-        function completeRegistration() {
+        // Привязываем нажатие кнопки
+        document.getElementById('submit-reg-btn').addEventListener('click', function() {
             const name = document.getElementById('inp-name').value.trim();
             const phone = document.getElementById('inp-phone').value.trim();
             const pet = document.getElementById('inp-pet').value;
             const bday = document.getElementById('inp-bday').value;
 
-            if (!name || phone.length < 12) {
-                alert("Пожалуйста, введите ваше имя и корректный номер телефона (+998...)");
+            if (!name) {
+                alert("Пожалуйста, введите ваше имя!");
+                return;
+            }
+            if (phone.replace(/\D/g, '').length < 9) {
+                alert("Пожалуйста, введите номер телефона (например: +998 90 123 45 67)");
                 return;
             }
 
@@ -175,9 +185,12 @@
                 points: 15000
             };
 
-            localStorage.setItem('zoo_user_data', JSON.stringify(userData));
+            try {
+                localStorage.setItem('zoo_user_data', JSON.stringify(userData));
+            } catch (e) {}
+
             openMainApp(userData);
-        }
+        });
 
         function openMainApp(userData) {
             document.getElementById('reg-screen').style.display = 'none';
@@ -185,16 +198,21 @@
 
             document.getElementById('card-owner').innerText = userData.name + " (" + userData.pet + ")";
             document.getElementById('card-phone').innerText = userData.phone;
-            document.getElementById('user-points').innerText = userData.points.toLocaleString() + " сум";
+             document.getElementById('user-points').innerText = userData.points.toLocaleString() + " сум";
 
-            document.getElementById("qrcode").innerHTML = "";
-            new QRCode(document.getElementById("qrcode"), {
-                text: "ZOO|" + userData.id + "|" + userData.phone,
-                width: 72,
-                height: 72,
-                colorDark: "#000000",
-                colorLight: "#ffffff"
-            });
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+            if (typeof QRCode !== "undefined") {
+                new QRCode(qrContainer, {
+                    text: "ZOO|" + userData.id + "|" + userData.phone,
+                    width: 72,
+                    height: 72,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff"
+                });
+            } else {
+                qrContainer.innerText = "ID: " + userData.id;
+            }
 
             renderCatalog();
         }
@@ -226,7 +244,7 @@
                         </div>
                         <div>
                             <div class="price">${p.price.toLocaleString()} сум</div>
-                            <button class="add-btn ${count > 0 ? 'added' : ''}" onclick="addToCart('${p.id}')">
+                            <button type="button" class="add-btn ${count > 0 ? 'added' : ''}" onclick="addToCart('${p.id}')">
                                 ${count > 0 ? 'В корзине: ' + count + ' шт. (+)' : 'В корзину'}
                             </button>
                         </div>
@@ -264,19 +282,20 @@
         }
 
         function sendOrder() {
-            const userData = JSON.parse(localStorage.getItem('zoo_user_data'));
+            let userData = null;
+            try { userData = JSON.parse(localStorage.getItem('zoo_user_data')); } catch (e) {}
             const orderData = {
                 action: 'order',
                 customer: userData,
                 items: cart
             };
-            tg.sendData(JSON.stringify(orderData));
-            tg.close();
+            if (tg) {
+                tg.sendData(JSON.stringify(orderData));
+                tg.close();
+            } else {
+                alert("Заказ сформирован! Откройте приложение внутри Telegram для отправки боту.");
+            }
         }
     </script>
 </body>
 </html>
-
-tg.sendData(JSON.stringify(orderData));
-tg.close();
-}
