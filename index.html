@@ -9,22 +9,39 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: #f2f4f7; color: #1c1e21; padding-bottom: 90px; }
-        
-        /* Карта лояльности как в UBCard */
-        .loyalty-card {
-            background: linear-gradient(135deg, #0077b6, #00b4d8);
-            color: white;
-            margin: 16px;
-            padding: 20px;
-            border-radius: 20px;
-            box-shadow: 0 8px 20px rgba(0, 119, 182, 0.25);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+
+        /* Экран регистрации */
+        .reg-screen { padding: 24px 20px; max-width: 480px; margin: 20px auto; }
+        .reg-card { background: white; padding: 24px; border-radius: 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+        .reg-card h1 { font-size: 22px; color: #0077b6; margin-bottom: 8px; text-align: center; }
+        .reg-card p { font-size: 14px; color: #666; text-align: center; margin-bottom: 20px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #333; margin-bottom: 6px; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 12px 14px; border: 1.5px solid #dce1e7;
+            border-radius: 12px; font-size: 15px; outline: none; background: #fafbfc;
         }
-        .card-info h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; }
-        .card-info .points { font-size: 30px; font-weight: 800; margin: 6px 0; }
-        .card-info .status { font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; display: inline-block; }
+        .form-group input:focus, .form-group select:focus { border-color: #0077b6; background: white; }
+        .reg-btn {
+            width: 100%; background: linear-gradient(135deg, #0077b6, #00b4d8); color: white;
+            border: none; padding: 14px; border-radius: 14px; font-size: 16px; font-weight: 700;
+            margin-top: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 119, 182, 0.25);
+        }
+
+        /* Основной экран (скрыт до регистрации) */
+        #main-app { display: none; }
+
+        /* Карта лояльности */
+        .loyalty-card {
+            background: linear-gradient(135deg, #0077b6, #00b4d8); color: white;
+            margin: 16px; padding: 20px; border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0, 119, 182, 0.25);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .card-info h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; }
+        .card-info .owner-name { font-size: 15px; font-weight: 600; margin-top: 2px; }
+        .card-info .points { font-size: 28px; font-weight: 800; margin: 6px 0; }
+        .card-info .status { font-size: 11px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; display: inline-block; }
         .qr-box { background: white; padding: 8px; border-radius: 12px; text-align: center; }
         #qrcode { width: 72px; height: 72px; margin: 0 auto; }
         .qr-box span { color: #333; font-size: 10px; font-weight: bold; display: block; margin-top: 4px; }
@@ -47,10 +64,8 @@
 
         /* Нижняя панель корзины */
         .cart-bar {
-            position: fixed; bottom: 0; left: 0; right: 0;
-            background: white; padding: 14px 16px;
-            box-shadow: 0 -4px 15px rgba(0,0,0,0.08);
-            display: none; justify-content: space-between; align-items: center;
+            position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 14px 16px;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.08); display: none; justify-content: space-between; align-items: center;
         }
         .cart-total { font-size: 15px; font-weight: 700; }
         .cart-total span { display: block; font-size: 11px; color: #00a896; font-weight: normal; }
@@ -59,54 +74,130 @@
 </head>
 <body>
 
-    <!-- Бонусная карта клиента -->
-    <div class="loyalty-card">
-        <div class="card-info">
-            <h2>Бонусная карта</h2>
-            <div class="points" id="user-points">15 000 сум</div>
-            <div class="status">Кэшбэк 5% • ID: <span id="user-id">0000</span></div>
-        </div>
-        <div class="qr-box">
-            <div id="qrcode"></div>
-            <span>На кассу</span>
+    <!-- ЭКРАН 1: РЕГИСТРАЦИЯ КЛИЕНТА -->
+    <div class="reg-screen" id="reg-screen">
+        <div class="reg-card">
+            <h1>🐾 Aqua & Zoo Club</h1>
+            <p>Зарегистрируйтесь за 10 секунд, чтобы открыть бонусную карту и получить <b>15 000 сум</b> в подарок!</p>
+            
+            <div class="form-group">
+                <label>Ваше имя *</label>
+                <input type="text" id="inp-name" placeholder="Например: Азиз">
+            </div>
+
+            <div class="form-group">
+                <label>Номер телефона *</label>
+                <input type="tel" id="inp-phone" value="+998 " placeholder="+998 90 123 45 67">
+            </div>
+
+            <div class="form-group">
+                <label>Кто у вас живёт?</label>
+                <select id="inp-pet">
+                    <option value="Собака">🐕 Собака</option>
+                    <option value="Кошка">🐈 Кошка</option>
+                    <option value="Рыбки">🐠 Аквариумные рыбки</option>
+                    <option value="Другое">🐾 Другой питомец / Пока нет</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Дата рождения питомца (для скидки 20%)</label>
+                <input type="date" id="inp-bday">
+            </div>
+
+            <button class="reg-btn" onclick="completeRegistration()">Получить карту и 15 000 сум</button>
         </div>
     </div>
 
-    <!-- Категории -->
-    <div class="tabs">
-        <button class="tab active" onclick="filterItems('all', this)">Все товары</button>
-        <button class="tab" onclick="filterItems('food', this)">Корма</button>
-        <button class="tab" onclick="filterItems('fish', this)">Рыбки</button>
-    </div>
-
-    <!-- Каталог -->
-    <div class="catalog" id="catalog-grid"></div>
-
-    <!-- Корзина -->
-    <div class="cart-bar" id="cart-bar">
-        <div class="cart-total">
-            <div id="total-sum">0 сум</div>
-            <span id="cashback-info">+0 сум бонусами</span>
+    <!-- ЭКРАН 2: КАРТА И КАТАЛОГ -->
+    <div id="main-app">
+        <div class="loyalty-card">
+            <div class="card-info">
+                <h2>Бонусная карта</h2>
+                <div class="owner-name" id="card-owner">Клиент</div>
+                <div class="points" id="user-points">15 000 сум</div>
+                <div class="status">Кэшбэк 5% • <span id="card-phone">+998...</span></div>
+            </div>
+            <div class="qr-box">
+                <div id="qrcode"></div>
+                <span>На кассу</span>
+            </div>
         </div>
-        <button class="order-btn" onclick="sendOrder()">Оформить заказ</button>
+
+        <div class="tabs">
+            <button class="tab active" onclick="filterItems('all', this)">Все товары</button>
+            <button class="tab" onclick="filterItems('food', this)">Корма</button>
+            <button class="tab" onclick="filterItems('fish', this)">Рыбки</button>
+        </div>
+
+        <div class="catalog" id="catalog-grid"></div>
+
+        <div class="cart-bar" id="cart-bar">
+            <div class="cart-total">
+                <div id="total-sum">0 сум</div>
+                <span id="cashback-info">+0 сум бонусами</span>
+            </div>
+            <button class="order-btn" onclick="sendOrder()">Оформить заказ</button>
+        </div>
     </div>
 
     <script>
         const tg = window.Telegram.WebApp;
         tg.expand();
 
-        // Получаем ID пользователя и рисуем QR-код прямо в браузере
-        const user = tg.initDataUnsafe?.user;
-        const userId = user ? user.id : '0000';
-        document.getElementById('user-id').innerText = userId;
+        const tgUser = tg.initDataUnsafe?.user;
+        if (tgUser && tgUser.first_name) {
+            document.getElementById('inp-name').value = tgUser.first_name;
+        }
 
-        new QRCode(document.getElementById("qrcode"), {
-            text: "ZOO_" + userId,
-            width: 72,
-            height: 72,
-            colorDark: "#000000",
-            colorLight: "#ffffff"
-        });
+        const savedUser = JSON.parse(localStorage.getItem('zoo_user_data'));
+        if (savedUser) {
+            openMainApp(savedUser);
+        }
+
+        function completeRegistration() {
+            const name = document.getElementById('inp-name').value.trim();
+            const phone = document.getElementById('inp-phone').value.trim();
+            const pet = document.getElementById('inp-pet').value;
+            const bday = document.getElementById('inp-bday').value;
+
+            if (!name || phone.length < 12) {
+                alert("Пожалуйста, введите ваше имя и корректный номер телефона (+998...)");
+                return;
+            }
+
+            const userData = {
+                id: tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000),
+                name: name,
+                phone: phone,
+                pet: pet,
+                bday: bday,
+                points: 15000
+            };
+
+            localStorage.setItem('zoo_user_data', JSON.stringify(userData));
+            openMainApp(userData);
+        }
+
+        function openMainApp(userData) {
+            document.getElementById('reg-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+
+            document.getElementById('card-owner').innerText = userData.name + " (" + userData.pet + ")";
+            document.getElementById('card-phone').innerText = userData.phone;
+            document.getElementById('user-points').innerText = userData.points.toLocaleString() + " сум";
+
+            document.getElementById("qrcode").innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), {
+                text: "ZOO|" + userData.id + "|" + userData.phone,
+                width: 72,
+                height: 72,
+                colorDark: "#000000",
+                colorLight: "#ffffff"
+            });
+
+            renderCatalog();
+        }
 
         const products = [
             { id: 'dog_10', cat: 'food', icon: '🐕', name: 'Корм для собак (10 кг)', desc: 'Автонапоминание через ~65 дн.', price: 350000 },
@@ -136,7 +227,7 @@
                         <div>
                             <div class="price">${p.price.toLocaleString()} сум</div>
                             <button class="add-btn ${count > 0 ? 'added' : ''}" onclick="addToCart('${p.id}')">
-                                ${count > 0 ? `В корзине: ${count} шт. (+)` : 'В корзину'}
+                                ${count > 0 ? 'В корзине: ' + count + ' шт. (+)' : 'В корзину'}
                             </button>
                         </div>
                     </div>
@@ -166,19 +257,26 @@
             if (sum > 0) {
                 bar.style.display = 'flex';
                 document.getElementById('total-sum').innerText = sum.toLocaleString() + ' сум';
-                document.getElementById('cashback-info').innerText = `+${Math.round(sum * 0.05).toLocaleString()} сум кэшбэка`;
+                document.getElementById('cashback-info').innerText = '+' + Math.round(sum * 0.05).toLocaleString() + ' сум кэшбэка';
             } else {
                 bar.style.display = 'none';
             }
         }
 
         function sendOrder() {
-            const orderData = { action: 'order', items: cart };
+            const userData = JSON.parse(localStorage.getItem('zoo_user_data'));
+            const orderData = {
+                action: 'order',
+                customer: userData,
+                items: cart
+            };
             tg.sendData(JSON.stringify(orderData));
             tg.close();
         }
-
-        renderCatalog();
     </script>
 </body>
 </html>
+
+tg.sendData(JSON.stringify(orderData));
+tg.close();
+}
