@@ -6,7 +6,6 @@
     <title>Aqua & Zoo — Карта лояльности и Каталог</title>
     <script src="https://telegram.org"></script>
     <script src="https://cloudflare.com"></script>
-
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: #f2f4f7; color: #1c1e21; padding-bottom: 90px; }
@@ -27,8 +26,8 @@
         .card-info .points { font-size: 30px; font-weight: 800; margin: 6px 0; }
         .card-info .status { font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; display: inline-block; }
         .qr-box { background: white; padding: 8px; border-radius: 12px; text-align: center; }
-        .qr-box img { width: 72px; height: 72px; display: block; }
-        .qr-box span { color: #333; font-size: 10px; font-weight: bold; display: block; margin-top: 2px; }
+        #qrcode { width: 72px; height: 72px; margin: 0 auto; }
+        .qr-box span { color: #333; font-size: 10px; font-weight: bold; display: block; margin-top: 4px; }
 
         /* Фильтры категорий */
         .tabs { display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; margin-bottom: 14px; }
@@ -68,7 +67,7 @@
             <div class="status">Кэшбэк 5% • ID: <span id="user-id">0000</span></div>
         </div>
         <div class="qr-box">
-            <img id="qr-img" src="https://qrserver.com" alt="QR">
+            <div id="qrcode"></div>
             <span>На кассу</span>
         </div>
     </div>
@@ -96,12 +95,18 @@
         const tg = window.Telegram.WebApp;
         tg.expand();
 
-        // Получаем ID пользователя из Telegram для QR-кода карты
+        // Получаем ID пользователя и рисуем QR-код прямо в браузере
         const user = tg.initDataUnsafe?.user;
-        if (user) {
-            document.getElementById('user-id').innerText = user.id;
-            document.getElementById('qr-img').src = `https://qrserver.com{user.id}`;
-        }
+        const userId = user ? user.id : '0000';
+        document.getElementById('user-id').innerText = userId;
+
+        new QRCode(document.getElementById("qrcode"), {
+            text: "ZOO_" + userId,
+            width: 72,
+            height: 72,
+            colorDark: "#000000",
+            colorLight: "#ffffff"
+        });
 
         const products = [
             { id: 'dog_10', cat: 'food', icon: '🐕', name: 'Корм для собак (10 кг)', desc: 'Автонапоминание через ~65 дн.', price: 350000 },
@@ -113,8 +118,10 @@
         ];
 
         let cart = {};
+        let currentFilter = 'all';
 
         function renderCatalog(filter = 'all') {
+            currentFilter = filter;
             const grid = document.getElementById('catalog-grid');
             grid.innerHTML = '';
             products.filter(p => filter === 'all' || p.cat === filter).forEach(p => {
@@ -145,7 +152,7 @@
 
         function addToCart(id) {
             cart[id] = (cart[id] || 0) + 1;
-            renderCatalog(document.querySelector('.tab.active').innerText === 'Корма' ? 'food' : document.querySelector('.tab.active').innerText === 'Рыбки' ? 'fish' : 'all');
+            renderCatalog(currentFilter);
             updateCartBar();
         }
 
