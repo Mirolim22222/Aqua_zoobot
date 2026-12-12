@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aqua & Zoo — Карта лояльности и Каталог</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #f2f4f7; color: #1c1e21; padding-bottom: 90px; }
+        
+        /* Карта лояльности как в UBCard */
+        .loyalty-card {
+            background: linear-gradient(135deg, #0077b6, #00b4d8);
+            color: white;
+            margin: 16px;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0, 119, 182, 0.25);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-info h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; }
+        .card-info .points { font-size: 30px; font-weight: 800; margin: 6px 0; }
+        .card-info .status { font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; display: inline-block; }
+        .qr-box { background: white; padding: 8px; border-radius: 12px; text-align: center; }
+        .qr-box img { width: 72px; height: 72px; display: block; }
+        .qr-box span { color: #333; font-size: 10px; font-weight: bold; display: block; margin-top: 2px; }
+
+        /* Фильтры категорий */
+        .tabs { display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; margin-bottom: 14px; }
+        .tab { background: white; border: none; padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; color: #555; cursor: pointer; white-space: nowrap; }
+        .tab.active { background: #0077b6; color: white; }
+
+        /* Сетка каталога */
+        .catalog { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+        .product { background: white; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+        .product .icon { font-size: 40px; text-align: center; margin: 8px 0; }
+        .product h3 { font-size: 14px; margin-bottom: 4px; color: #222; }
+        .product .desc { font-size: 11px; color: #777; margin-bottom: 10px; }
+        .product .price { font-size: 15px; font-weight: 700; color: #0077b6; margin-bottom: 10px; }
+        
+        .add-btn { width: 100%; background: #eef6fa; color: #0077b6; border: none; padding: 8px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+        .add-btn.added { background: #00a896; color: white; }
+
+        /* Нижняя панель корзины */
+        .cart-bar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: white; padding: 14px 16px;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.08);
+            display: none; justify-content: space-between; align-items: center;
+        }
+        .cart-total { font-size: 15px; font-weight: 700; }
+        .cart-total span { display: block; font-size: 11px; color: #00a896; font-weight: normal; }
+        .order-btn { background: #ff9f1c; color: white; border: none; padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <!-- Бонусная карта клиента -->
+    <div class="loyalty-card">
+        <div class="card-info">
+            <h2>Бонусная карта</h2>
+            <div class="points" id="user-points">15 000 сум</div>
+            <div class="status">Кэшбэк 5% • ID: <span id="user-id">0000</span></div>
+        </div>
+        <div class="qr-box">
+            <img id="qr-img" src="https://qrserver.com" alt="QR">
+            <span>На кассу</span>
+        </div>
+    </div>
+
+    <!-- Категории -->
+    <div class="tabs">
+        <button class="tab active" onclick="filterItems('all', this)">Все товары</button>
+        <button class="tab" onclick="filterItems('food', this)">Корма</button>
+        <button class="tab" onclick="filterItems('fish', this)">Рыбки</button>
+    </div>
+
+    <!-- Каталог -->
+    <div class="catalog" id="catalog-grid"></div>
+
+    <!-- Корзина -->
+    <div class="cart-bar" id="cart-bar">
+        <div class="cart-total">
+            <div id="total-sum">0 сум</div>
+            <span id="cashback-info">+0 сум бонусами</span>
+        </div>
+        <button class="order-btn" onclick="sendOrder()">Оформить заказ</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // Получаем ID пользователя из Telegram для QR-кода карты
+        const user = tg.initDataUnsafe?.user;
+        if (user) {
+            document.getElementById('user-id').innerText = user.id;
+            document.getElementById('qr-img').src = `https://qrserver.com{user.id}`;
+        }
+
+        const products = [
+            { id: 'dog_10', cat: 'food', icon: '🐕', name: 'Корм для собак (10 кг)', desc: 'Автонапоминание через ~65 дн.', price: 350000 },
+            { id: 'cat_3', cat: 'food', icon: '🐈', name: 'Корм для кошек (3 кг)', desc: 'Для стерилизованных, 3 кг', price: 140000 },
+            { id: 'fish_food', cat: 'food', icon: '🥫', name: 'Хлопья TetraMin (250 мл)', desc: 'Основной корм для всех рыб', price: 65000 },
+            { id: 'fish_guppy', cat: 'fish', icon: '🐠', name: 'Рыбка Гуппи (1 шт.)', desc: 'Мирная, неприхотливая', price: 10000 },
+            { id: 'fish_neon', cat: 'fish', icon: '🐟', name: 'Неон голубой (1 шт.)', desc: 'Стайная, лучше брать от 5 шт.', price: 12000 },
+            { id: 'fish_gold', cat: 'fish', icon: '🐡', name: 'Золотая рыбка (1 шт.)', desc: 'Для аквариумов от 50 литров', price: 35000 }
+        ];
+
+        let cart = {};
+
+        function renderCatalog(filter = 'all') {
+            const grid = document.getElementById('catalog-grid');
+            grid.innerHTML = '';
+            products.filter(p => filter === 'all' || p.cat === filter).forEach(p => {
+                const count = cart[p.id] || 0;
+                grid.innerHTML += `
+                    <div class="product">
+                        <div>
+                            <div class="icon">${p.icon}</div>
+                            <h3>${p.name}</h3>
+                            <div class="desc">${p.desc}</div>
+                        </div>
+                        <div>
+                            <div class="price">${p.price.toLocaleString()} сум</div>
+                            <button class="add-btn ${count > 0 ? 'added' : ''}" onclick="addToCart('${p.id}')">
+                                ${count > 0 ? `В корзине: ${count} шт. (+)` : 'В корзину'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function filterItems(cat, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            renderCatalog(cat);
+        }
+
+        function addToCart(id) {
+            cart[id] = (cart[id] || 0) + 1;
+            renderCatalog(document.querySelector('.tab.active').innerText === 'Корма' ? 'food' : document.querySelector('.tab.active').innerText === 'Рыбки' ? 'fish' : 'all');
+            updateCartBar();
+        }
+
+        function updateCartBar() {
+            let sum = 0;
+            for (let id in cart) {
+                const prod = products.find(p => p.id === id);
+                sum += prod.price * cart[id];
+            }
+            const bar = document.getElementById('cart-bar');
+            if (sum > 0) {
+                bar.style.display = 'flex';
+                document.getElementById('total-sum').innerText = sum.toLocaleString() + ' сум';
+                document.getElementById('cashback-info').innerText = `+${Math.round(sum * 0.05).toLocaleString()} сум кэшбэка`;
+            } else {
+                bar.style.display = 'none';
+            }
+        }
+
+        function sendOrder() {
+            const orderData = { action: 'order', items: cart };
+            tg.sendData(JSON.stringify(orderData));
+            tg.close();
+        }
+
+        renderCatalog();
+    </script>
+</body>
+</html>
